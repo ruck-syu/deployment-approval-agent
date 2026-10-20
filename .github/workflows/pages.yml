@@ -1,0 +1,57 @@
+name: Pages
+
+# Publishes the landing page (site/) at the root and a copy of the app's UI at /app/, both pointing at the API on
+# Render. One-time setup: Settings -> Pages -> Source "GitHub Actions"; Settings -> Secrets and variables ->
+# Actions -> Variables -> API_BASE = https://<service>.onrender.com. On Render, set CORS_ALLOWED_ORIGINS to the
+# Pages origin, e.g. https://<user>.github.io.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - src/main/resources/static/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        env:
+          API_BASE: ${{ vars.API_BASE }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          mkdir -p _site/app
+          cp -r site/. _site/
+          cp -r src/main/resources/static/. _site/app/
+          # jq quotes the values, so a variable can't inject script into config.js.
+          config="window.API_BASE = $(jq -n --arg v "${API_BASE%/}" '$v');
+          window.REPO_URL = $(jq -n --arg v "$REPO_URL" '$v');"
+          echo "$config" > _site/config.js
+          echo "$config" > _site/app/config.js
+          if [ -z "$API_BASE" ]; then echo "::warning::Repository variable API_BASE is not set; the demo links are hidden."; fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deployment - Deployment Approval Agent</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><a href="index.html">Deployment Approval Agent</a><span id="subtitle"></span></header>
+<div id="wake-banner" class="banner" role="status"></div>
+<main>
+  <p><a href="index.html">&larr; All deployments</a></p>
+  <div id="content"><p class="muted">Loading...</p></div>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+"use strict";
+const id = new URLSearchParams(location.search).get("id");
+const content = document.getElementById("content");
+// Keep what the approver is typing across auto-refreshes.
+const draft = { approver: localStorage.getItem("approver") || "", comment: "" };
+let decisionError = "";
+
+function overview(d) {
+  return h("section", { class: "card" },
+    h("h2", {}, d.service + " → " + d.environment + " ", badge(d.status)),
+    h("dl", { class: "kv" },
+      h("dt", {}, "Commit"), h("dd", {}, h("code", {}, d.commitRef)),
+      h("dt", {}, "Requested by"), h("dd", {}, d.requestedBy || "-"),
+      h("dt", {}, "Scheduled for"), h("dd", {}, fmtTime(d.scheduledFor)),
+      h("dt", {}, "Created"), h("dd", {}, fmtTime(d.createdAt)),
+      h("dt", {}, "Trace ID"), h("dd", {}, h("code", {}, d.traceId))));
+}
+
+function decisionPanel(d) {
+  const task = d.pendingApproval;
+  if (!task) return null;
+  const approver = h("input", { name: "approver", required: true, maxlength: 100, value: draft.approver, placeholder: "your name" });
+  const comment = h("textarea", { name: "comment", maxlength: 1000, placeholder: "Comment (required to reject or ask a question)" });
+  comment.value = draft.comment;
+  approver.addEventListener("input", () => (draft.approver = approver.value));
+  comment.addEventListener("input", () => (draft.comment = comment.value));
+
+  const decide = async (action) => {
+    decisionError = "";
+    draft.approver = approver.value.trim();
+    localStorage.setItem("approver", draft.approver);
+    try {
+      await postJson("/api/deployments/" + id + "/decision", { action, approver: draft.approver, comment: comment.value });
+      draft.comment = "";
+    } catch (err) {
+      decisionError = err.message;
+    }
+    await load();
+  };
+  return h("section", { class: "card" },
+    h("h2", {}, "Waiting for a human decision"),
+    h("p", { class: "muted" }, "Assigned to ", h("strong", {}, task.assignee),
+      task.escalationLevel > 0 ? " (escalated, level " + task.escalationLevel + ")" : "",
+      ". Escalates to the backup approver at " + fmtTime(task.dueAt) + " if nobody decides. It is never auto-approved."),
+    h("label", {}, "Approver", approver),
+    h("label", {}, "Comment", comment),
+    h("div", { class: "toolbar", style: "margin-top:8px" },
+      h("button", { class: "approve", onclick: () => decide("APPROVE") }, "Approve"),
+      h("button", { class: "reject", onclick: () => decide("REJECT") }, "Reject"),
+      h("button", { onclick: () => decide("REQUEST_INFO") }, "Ask the agent a question")),
+    decisionError && h("p", { class: "error" }, decisionError));
+}
+
+function contextCards(c) {
+  if (!c) return h("section", { class: "card muted" }, "Context not gathered yet.");
+  const diff = c.diff, tests = c.tests, svc = c.serviceInfo;
+  return h("div", { class: "grid" },
+    h("section", { class: "card" }, h("h2", {}, "Diff"),
+      diff.available
+        ? [h("p", {}, diff.filesChanged + " files, ", h("span", { style: "color:var(--green)" }, "+" + diff.linesAdded), " ",
+              h("span", { style: "color:var(--red)" }, "-" + diff.linesRemoved), h("span", { class: "muted small" }, " (" + diff.source + ")")),
+           diff.sensitivePaths.length
+             ? h("ul", { class: "reasons" }, diff.sensitivePaths.map((p) => h("li", {}, badge(p.area), " ", h("code", {}, p.path))))
+             : h("p", { class: "muted" }, "No sensitive paths touched."),
+           h("details", {}, h("summary", { class: "small muted" }, "All files"),
+             h("ul", { class: "reasons small" }, diff.files.map((f) => h("li", {}, h("code", {}, f)))))]
+        : h("p", { class: "muted" }, "Diff unavailable.")),
+    h("section", { class: "card" }, h("h2", {}, "Tests"),
+      tests.available
+        ? h("dl", { class: "kv" },
+            h("dt", {}, "Passed"), h("dd", {}, tests.passed),
+            h("dt", {}, "Failed"), h("dd", {}, tests.failed > 0 ? h("strong", { style: "color:var(--red)" }, tests.failed) : "0"),
+            h("dt", {}, "Skipped"), h("dd", {}, tests.skipped),
+            h("dt", {}, "Coverage Δ"), h("dd", {}, tests.coverageDelta === undefined || tests.coverageDelta === null ? "not reported" : tests.coverageDelta + " pp"))
+        : h("p", { class: "muted" }, "No test run found.")),
+    h("section", { class: "card" }, h("h2", {}, "Service"),
+      h("p", {}, "Tier " + svc.tier, svc.known ? "" : h("span", { class: "muted" }, " (not in catalog, treated as tier 1)")),
+      h("h2", { style: "margin-top:12px" }, "Incidents (30 days)"),
+      c.recentIncidents.length
+        ? h("ul", { class: "reasons" }, c.recentIncidents.map((i) => h("li", {}, badge(i.severity), " " + i.title, h("span", { class: "muted small" }, " " + fmtTime(i.occurredAt)))))
+        : h("p", { class: "muted" }, "None.")));
+}
+
+function assessmentCard(d) {
+  if (!d.assessments.length) return null;
+  const latest = d.assessments[d.assessments.length - 1];
+  const a = latest.assessment, m = a.metadata;
+  return h("section", { class: "card" },
+    h("h2", {}, "Risk assessment ", badge(a.level)),
+    h("dl", { class: "kv" },
+      h("dt", {}, "Risk score"), h("dd", {}, a.riskScore.toFixed(2)),
+      h("dt", {}, "Confidence"), h("dd", {}, pct(a.confidence)),
+      h("dt", {}, "Assessor"), h("dd", {}, m.assessor, m.fallbackUsed ? h("span", { class: "muted" }, " (fallback from " + m.requestedAssessor + ": " + m.fallbackReason + ")") : ""),
+      m.modelName && [h("dt", {}, "Model"), h("dd", {}, m.modelName + (m.promptVersion ? " · prompt " + m.promptVersion : ""))],
+      m.llmCalls > 0 && [h("dt", {}, "Tokens"), h("dd", {}, m.inputTokens + " in / " + m.outputTokens + " out")]),
+    h("ul", { class: "reasons" }, a.reasons.map((r) => h("li", {}, r))),
+    d.assessments.filter((x) => x.humanQuestion).map((x) => h("div", { class: "qa" },
+      h("p", {}, h("strong", {}, "Q: "), x.humanQuestion),
+      h("p", {}, h("strong", {}, "A: "), x.assessment.questionAnswer || h("span", { class: "muted" }, "(no answer recorded)")))),
+    d.assessments.length > 1 && h("p", { class: "muted small" }, d.assessments.length + " assessments in total; the latest is shown."));
+}
+
+function policyCard(d) {
+  if (!d.policyDecisions.length) return null;
+  const p = d.policyDecisions[d.policyDecisions.length - 1];
+  const fired = new Map(p.firedRules.map((r) => [r.ruleId, r]));
+  const rules = (p.policyConfig && p.policyConfig.rules) || [...fired.keys()];
+  return h("section", { class: "card" },
+    h("h2", {}, "Policy decision ", badge(p.outcome)),
+    h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Rule"), h("th", {}, "Result"), h("th", {}, "Reason"))),
+      h("tbody", {}, rules.map((ruleId) => {
+        const r = fired.get(ruleId);
+        return h("tr", {}, h("td", {}, h("code", {}, ruleId)), h("td", {}, r ? badge(r.effect) : h("span", { class: "muted" }, "did not fire")),
+          h("td", {}, r ? r.reason : ""));
+      }))),
+    h("p", { class: "muted small" }, "Thresholds: risk > " + p.policyConfig.riskThreshold + ", confidence < " + p.policyConfig.confidenceThreshold +
+      ", freeze " + (p.policyConfig.freezeWindows || []).join(", ") + " " + p.policyConfig.timezone));
+}
+
+function tasksCard(d) {
+  if (!d.approvalTasks.length) return null;
+  return h("section", { class: "card" }, h("h2", {}, "Approval tasks"),
+    h("table", {},
+      h("thead", {}, h("tr", {}, ["Assignee", "Level", "Status", "Due", "Decided by", "Comment"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, d.approvalTasks.map((t) => h("tr", {},
+        h("td", {}, t.assignee), h("td", {}, t.escalationLevel), h("td", {}, badge(t.status)), h("td", { class: "small" }, fmtTime(t.dueAt)),
+        h("td", {}, t.decidedBy || "-"), h("td", {}, t.decisionComment || ""))))));
+}
+
+function auditCard(d) {
+  return h("section", { class: "card" }, h("h2", {}, "Audit trail"),
+    h("ol", { class: "timeline" }, d.auditTrail.map((e) => h("li", {},
+      h("div", {}, h("strong", {}, e.type), " ", h("span", { class: "muted small" }, "by " + e.actor + " · " + fmtTime(e.createdAt))),
+      Object.keys(e.payload || {}).length > 0 && h("details", {}, h("summary", {}, "payload"), h("pre", {}, JSON.stringify(e.payload, null, 2)))))));
+}
+
+async function load() {
+  if (!id) {
+    clear(content, h("p", { class: "error" }, "Missing ?id= in the URL."));
+    return false;
+  }
+  let d;
+  try {
+    d = await api("/api/deployments/" + encodeURIComponent(id));
+  } catch (err) {
+    clear(content, h("p", { class: "error" }, err.message));
+    return false;
+  }
+  document.getElementById("subtitle").textContent = d.service + " · " + d.status;
+  const active = document.activeElement;
+  const typing = active && (active.name === "comment" || active.name === "approver") && d.pendingApproval;
+  if (typing) return false; // don't re-render under the cursor; the next tick will catch up
+  clear(content, overview(d), decisionPanel(d), assessmentCard(d), policyCard(d), contextCards(d.context), tasksCard(d), auditCard(d));
+  return !SETTLED.has(d.status);
+}
+
+autoRefresh(load);
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deployment Approval Agent</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><a href="index.html">Deployment Approval Agent</a><span>The LLM advises, deterministic rules decide. All data is synthetic.</span></header>
+<div id="wake-banner" class="banner" role="status"></div>
+<main>
+  <div class="toolbar">
+    <button id="seed" class="primary">Load demo scenarios</button>
+    <a id="api-docs" href="swagger-ui.html" class="small">API docs (Swagger)</a>
+    <span id="seed-status" class="muted small"></span>
+  </div>
+  <div id="seed-result"></div>
+
+  <section class="card">
+    <h2>New deployment request</h2>
+    <form id="create" class="inline">
+      <label>Service <input name="service" required maxlength="63" pattern="[a-z][a-z0-9-]*" placeholder="docs-portal"></label>
+      <label>Environment
+        <select name="environment"><option>DEV</option><option selected>STAGING</option><option>PRODUCTION</option></select>
+      </label>
+      <label>Commit / PR ref <input name="commitRef" required maxlength="200" placeholder="acme/docs#42"></label>
+      <label>Requested by <input name="requestedBy" maxlength="100" placeholder="alice"></label>
+      <button type="submit">Submit</button>
+    </form>
+    <p id="create-error" class="error"></p>
+  </section>
+
+  <section class="card">
+    <h2>Deployments</h2>
+    <table>
+      <thead><tr><th>Service</th><th>Env</th><th>Commit</th><th>Status</th><th>Risk</th><th>Policy</th><th>Created</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+"use strict";
+const rows = document.getElementById("rows");
+// Swagger UI lives with the API, which is another origin when this page is hosted on GitHub Pages.
+document.getElementById("api-docs").href = window.API_BASE + "/swagger-ui.html";
+
+async function load() {
+  const list = await api("/api/deployments?limit=100");
+  if (list.length === 0) {
+    clear(rows, h("tr", {}, h("td", { colspan: 7, class: "muted" }, "No deployments yet. Load the demo scenarios to start.")));
+    return false;
+  }
+  clear(rows, list.map((d) => h("tr", { class: "clickable", onclick: () => (location.href = "deployment.html?id=" + d.id) },
+    h("td", {}, h("a", { href: "deployment.html?id=" + d.id }, d.service)),
+    h("td", {}, d.environment),
+    h("td", {}, h("code", {}, d.commitRef)),
+    h("td", {}, badge(d.status)),
+    h("td", {}, d.riskLevel ? [badge(d.riskLevel), " ", h("span", { class: "muted small" }, d.riskScore.toFixed(2))] : badge(null)),
+    h("td", {}, badge(d.policyOutcome)),
+    h("td", { class: "small muted" }, fmtTime(d.createdAt)))));
+  return list.some((d) => !SETTLED.has(d.status));
+}
+
+document.getElementById("seed").addEventListener("click", async (e) => {
+  const button = e.currentTarget;
+  const status = document.getElementById("seed-status");
+  button.disabled = true;
+  status.textContent = "Creating scenarios...";
+  try {
+    const seeded = await postJson("/api/demo/seed");
+    status.textContent = "";
+    clear(document.getElementById("seed-result"), h("div", { class: "notice" },
+      h("strong", {}, "Created " + seeded.length + " scenarios. "), "Expected outcomes: ",
+      seeded.map((s, i) => [i ? ", " : "", h("a", { href: "deployment.html?id=" + s.deploymentId }, s.title), " ", badge(s.expectedOutcome)])));
+    await load();
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("create").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.currentTarget);
+  const error = document.getElementById("create-error");
+  error.textContent = "";
+  try {
+    const created = await postJson("/api/deployments", {
+      service: form.get("service").trim(),
+      environment: form.get("environment"),
+      commitRef: form.get("commitRef").trim(),
+      requestedBy: form.get("requestedBy").trim() || null,
+    });
+    location.href = "deployment.html?id=" + created.id;
+  } catch (err) {
+    error.textContent = err.message;
+  }
+});
+
+autoRefresh(load);
+</script>
+</body>
+</html>

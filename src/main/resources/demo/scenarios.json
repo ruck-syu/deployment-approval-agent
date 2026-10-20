@@ -1,0 +1,475 @@
+{
+  "_comment": "Synthetic fixtures for the mock context tools. Every name, incident and number here is invented.",
+  "services": [
+    {
+      "name": "docs-portal",
+      "tier": 3,
+      "incidents": []
+    },
+    {
+      "name": "payments-api",
+      "tier": 1,
+      "incidents": [
+        {
+          "id": "INC-2041",
+          "severity": "SEV2",
+          "title": "Duplicate refund webhooks after retry storm",
+          "daysAgo": 12
+        }
+      ]
+    },
+    {
+      "name": "search-service",
+      "tier": 2,
+      "incidents": [
+        {
+          "id": "INC-2033",
+          "severity": "SEV3",
+          "title": "Slow autocomplete during reindex",
+          "daysAgo": 20
+        }
+      ]
+    },
+    {
+      "name": "checkout-web",
+      "tier": 1,
+      "incidents": [
+        {
+          "id": "INC-1987",
+          "severity": "SEV2",
+          "title": "Cart page 5xx after CDN purge",
+          "daysAgo": 45
+        }
+      ]
+    },
+    {
+      "name": "inventory-service",
+      "tier": 2,
+      "incidents": []
+    },
+    {
+      "name": "notifications-service",
+      "tier": 3,
+      "incidents": []
+    },
+    {
+      "name": "checkout-api",
+      "tier": 2,
+      "incidents": []
+    },
+    {
+      "name": "orders-api",
+      "tier": 2,
+      "incidents": []
+    }
+  ],
+  "commits": {
+    "demo/docs-portal#101": {
+      "files": [
+        {
+          "path": "docs/getting-started.md",
+          "added": 14,
+          "removed": 3
+        },
+        {
+          "path": "docs/faq.md",
+          "added": 4,
+          "removed": 1
+        }
+      ],
+      "tests": {
+        "passed": 42,
+        "failed": 0,
+        "skipped": 0,
+        "coverageDelta": 0.0
+      }
+    },
+    "demo/payments-api#202": {
+      "files": [
+        {
+          "path": "src/main/java/com/acme/payments/refund/RefundService.java",
+          "added": 168,
+          "removed": 61
+        },
+        {
+          "path": "src/main/java/com/acme/payments/refund/RefundRetryPolicy.java",
+          "added": 92,
+          "removed": 0
+        },
+        {
+          "path": "src/main/java/com/acme/payments/ledger/LedgerWriter.java",
+          "added": 38,
+          "removed": 22
+        },
+        {
+          "path": "src/main/resources/db/migration/V57__refund_idempotency_key.sql",
+          "added": 19,
+          "removed": 0
+        },
+        {
+          "path": "src/test/java/com/acme/payments/refund/RefundServiceTest.java",
+          "added": 20,
+          "removed": 0
+        }
+      ],
+      "tests": {
+        "passed": 611,
+        "failed": 0,
+        "skipped": 4,
+        "coverageDelta": -1.8
+      }
+    },
+    "demo/search-service#303": {
+      "files": [
+        {
+          "path": "src/main/java/com/acme/search/ranking/BoostCalculator.java",
+          "added": 41,
+          "removed": 17
+        },
+        {
+          "path": "src/test/java/com/acme/search/ranking/BoostCalculatorTest.java",
+          "added": 25,
+          "removed": 4
+        }
+      ],
+      "tests": {
+        "passed": 287,
+        "failed": 3,
+        "skipped": 1,
+        "coverageDelta": 0.4
+      }
+    },
+    "demo/checkout-web#404": {
+      "files": [
+        {
+          "path": "src/components/PromoBanner.tsx",
+          "added": 9,
+          "removed": 4
+        },
+        {
+          "path": "src/components/PromoBanner.css",
+          "added": 3,
+          "removed": 1
+        }
+      ],
+      "tests": {
+        "passed": 356,
+        "failed": 0,
+        "skipped": 0,
+        "coverageDelta": 0.1
+      }
+    },
+    "demo/inventory-service#505": {
+      "files": [
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule01.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule02.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule03.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule04.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule05.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule06.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule07.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule08.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule09.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule10.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule11.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule12.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule13.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule14.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule15.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule16.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule17.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule18.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule19.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule20.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule21.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule22.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule23.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule24.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule25.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule26.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule27.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule28.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule29.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule30.java",
+          "added": 20,
+          "removed": 13
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule31.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule32.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule33.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule34.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule35.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule36.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule37.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule38.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule39.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule40.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule41.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule42.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule43.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule44.java",
+          "added": 20,
+          "removed": 14
+        },
+        {
+          "path": "src/main/java/com/acme/inventory/stock/StockModule45.java",
+          "added": 20,
+          "removed": 14
+        }
+      ],
+      "tests": {
+        "passed": 498,
+        "failed": 0,
+        "skipped": 12,
+        "coverageDelta": null
+      }
+    },
+    "demo/notifications-service#606": {
+      "files": [
+        {
+          "path": "src/main/resources/templates/digest-email.html",
+          "added": 11,
+          "removed": 6
+        }
+      ],
+      "tests": {
+        "passed": 133,
+        "failed": 0,
+        "skipped": 0,
+        "coverageDelta": 0.0
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "key": "clearly-safe",
+      "title": "Docs typo fix",
+      "service": "docs-portal",
+      "environment": "PRODUCTION",
+      "commitRef": "demo/docs-portal#101",
+      "schedule": "NOW",
+      "expectedOutcome": "AUTO_APPROVE",
+      "story": "Two markdown files on a tier-3 service, all tests green."
+    },
+    {
+      "key": "risky-payments",
+      "title": "Refund retry rewrite with a migration",
+      "service": "payments-api",
+      "environment": "STAGING",
+      "commitRef": "demo/payments-api#202",
+      "schedule": "NOW",
+      "expectedOutcome": "NEEDS_HUMAN",
+      "story": "400+ lines across payments code and a schema migration, coverage down, a SEV2 twelve days ago."
+    },
+    {
+      "key": "failing-tests",
+      "title": "Ranking tweak with red CI",
+      "service": "search-service",
+      "environment": "STAGING",
+      "commitRef": "demo/search-service#303",
+      "schedule": "NOW",
+      "expectedOutcome": "REJECT",
+      "story": "Small change, but three tests fail; the policy rejects it whatever the model says."
+    },
+    {
+      "key": "tier1-production",
+      "title": "Promo banner on checkout",
+      "service": "checkout-web",
+      "environment": "PRODUCTION",
+      "commitRef": "demo/checkout-web#404",
+      "schedule": "NOW",
+      "expectedOutcome": "NEEDS_HUMAN",
+      "story": "A trivial UI change, but checkout-web is tier 1 and this is production."
+    },
+    {
+      "key": "low-confidence",
+      "title": "Broad stock-module refactor",
+      "service": "inventory-service",
+      "environment": "STAGING",
+      "commitRef": "demo/inventory-service#505",
+      "schedule": "NOW",
+      "expectedOutcome": "NEEDS_HUMAN",
+      "story": "1,500 lines over 45 files with no coverage report: nothing alarming, but too little signal to be sure."
+    },
+    {
+      "key": "friday-evening",
+      "title": "Email template tweak, Friday 17:30",
+      "service": "notifications-service",
+      "environment": "PRODUCTION",
+      "commitRef": "demo/notifications-service#606",
+      "schedule": "NEXT_FRIDAY_EVENING",
+      "expectedOutcome": "NEEDS_HUMAN",
+      "story": "Low-risk change on a tier-3 service, but scheduled inside the Friday-evening deploy freeze."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+app:
+  api:
+    rate-limit:
+      # Suites make many writes from 127.0.0.1; ApiHardeningIT turns it back on.
+      enabled: false
+  jobs:
+    # Tests drive the queue by hand via JobWorker#drain() so they are deterministic.
+    worker-enabled: false
+    retry-backoff: 10ms
+  assessor:
+    # Pinned so a RISK_ASSESSOR or GEMINI_API_KEY in the developer's shell can't change test outcomes.
+    provider: rule-based
+    gemini:
+      api-key: ""
+
+logging:
+  level:
+    com.deployagent: INFO
+    org.testcontainers: WARN

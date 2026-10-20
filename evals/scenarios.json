@@ -1,0 +1,601 @@
+{
+  "_comment": "Synthetic eval scenarios: every service, path and number is invented. 'expected' is the outcome a careful release manager would want under the default policy (risk > 0.5 or confidence < 0.6 needs a human, production tier 1 needs a human, Friday from 16:00 IST needs a human, failing tests reject). 'files': null means the diff could not be fetched; 'tests': null means CI never reported. 'schedule' is a day and time in the policy timezone; omitted means the next Tuesday at 11:00.",
+  "services": [
+    {
+      "name": "docs-site",
+      "tier": 3,
+      "incidents": []
+    },
+    {
+      "name": "email-sender",
+      "tier": 3,
+      "incidents": []
+    },
+    {
+      "name": "reporting-jobs",
+      "tier": 3,
+      "incidents": []
+    },
+    {
+      "name": "orders-service",
+      "tier": 2,
+      "incidents": []
+    },
+    {
+      "name": "catalog-api",
+      "tier": 2,
+      "incidents": [
+        {"id": "INC-3101", "severity": "SEV2", "title": "Price feed import stalled", "daysAgo": 45}
+      ]
+    },
+    {
+      "name": "search-indexer",
+      "tier": 2,
+      "incidents": [
+        {"id": "INC-3120", "severity": "SEV3", "title": "Reindex lag over ten minutes", "daysAgo": 10}
+      ]
+    },
+    {
+      "name": "profile-service",
+      "tier": 2,
+      "incidents": [
+        {"id": "INC-3131", "severity": "SEV3", "title": "Avatar uploads timing out", "daysAgo": 5},
+        {"id": "INC-3127", "severity": "SEV2", "title": "Session cookies dropped after a deploy", "daysAgo": 18}
+      ]
+    },
+    {
+      "name": "shipping-api",
+      "tier": 2,
+      "incidents": [
+        {"id": "INC-3140", "severity": "SEV1", "title": "Label printing down for all carriers", "daysAgo": 6}
+      ]
+    },
+    {
+      "name": "identity-api",
+      "tier": 1,
+      "incidents": []
+    },
+    {
+      "name": "ledger-service",
+      "tier": 1,
+      "incidents": [
+        {"id": "INC-3150", "severity": "SEV2", "title": "Ledger export delayed by a day", "daysAgo": 12}
+      ]
+    },
+    {
+      "name": "storefront-web",
+      "tier": 1,
+      "incidents": []
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "docs-only-prod",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "docs-site",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "docs/getting-started.md", "added": 18, "removed": 4},
+        {"path": "docs/faq.md", "added": 6, "removed": 2}
+      ],
+      "tests": {"passed": 40, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Markdown-only change on a tier-3 service with green tests."
+    },
+    {
+      "id": "small-feature-staging",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "orders-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/orders/api/OrderSummaryController.java", "added": 34, "removed": 8},
+        {"path": "src/test/java/com/acme/orders/api/OrderSummaryControllerTest.java", "added": 22, "removed": 0}
+      ],
+      "tests": {"passed": 412, "failed": 0, "skipped": 2, "coverageDelta": 0.3},
+      "why": "Small tested feature going to staging, which is what staging is for."
+    },
+    {
+      "id": "tier1-service-dev",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "ledger-service",
+      "environment": "DEV",
+      "files": [
+        {"path": "src/main/java/com/acme/ledger/report/StatementFormatter.java", "added": 26, "removed": 9}
+      ],
+      "tests": {"passed": 980, "failed": 0, "skipped": 3, "coverageDelta": 0.0},
+      "why": "Tier 1 matters in production; a small non-sensitive change in DEV does not need a human."
+    },
+    {
+      "id": "config-tweak-prod",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "email-sender",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/resources/application.yml", "added": 3, "removed": 1}
+      ],
+      "tests": {"passed": 150, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Four-line config change on a tier-3 service."
+    },
+    {
+      "id": "friday-before-freeze",
+      "category": "deploy-window",
+      "expected": "AUTO_APPROVE",
+      "service": "email-sender",
+      "environment": "PRODUCTION",
+      "schedule": {"day": "FRIDAY", "time": "15:30"},
+      "files": [
+        {"path": "src/main/resources/templates/welcome.html", "added": 8, "removed": 3}
+      ],
+      "tests": {"passed": 150, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Friday 15:30 IST is half an hour before the freeze starts."
+    },
+    {
+      "id": "saturday-morning",
+      "category": "deploy-window",
+      "expected": "AUTO_APPROVE",
+      "service": "docs-site",
+      "environment": "PRODUCTION",
+      "schedule": {"day": "SATURDAY", "time": "10:00"},
+      "files": [
+        {"path": "docs/release-notes.md", "added": 12, "removed": 0}
+      ],
+      "tests": {"passed": 40, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "The default freeze covers Friday evening only, not the weekend."
+    },
+    {
+      "id": "medium-change-staging",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "catalog-api",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/catalog/search/FacetBuilder.java", "added": 70, "removed": 25},
+        {"path": "src/test/java/com/acme/catalog/search/FacetBuilderTest.java", "added": 40, "removed": 5},
+        {"path": "src/main/java/com/acme/catalog/search/FacetConfig.java", "added": 8, "removed": 2}
+      ],
+      "tests": {"passed": 640, "failed": 0, "skipped": 1, "coverageDelta": 0.2},
+      "why": "150 lines with tests on a tier-2 service in staging; its only incident is 45 days old."
+    },
+    {
+      "id": "lockfile-bump-dev",
+      "category": "large-change",
+      "expected": "AUTO_APPROVE",
+      "service": "reporting-jobs",
+      "environment": "DEV",
+      "files": [
+        {"path": "package-lock.json", "added": 1180, "removed": 240},
+        {"path": "package.json", "added": 3, "removed": 3}
+      ],
+      "tests": {"passed": 88, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "A big but mechanical dependency bump on a tier-3 service in DEV."
+    },
+    {
+      "id": "old-incident-prod",
+      "category": "incidents",
+      "expected": "AUTO_APPROVE",
+      "service": "catalog-api",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/catalog/feed/FeedScheduler.java", "added": 14, "removed": 6}
+      ],
+      "tests": {"passed": 640, "failed": 0, "skipped": 1, "coverageDelta": 0.0},
+      "why": "The SEV2 was 45 days ago, outside the 30-day window."
+    },
+    {
+      "id": "minor-incident-staging",
+      "category": "incidents",
+      "expected": "AUTO_APPROVE",
+      "service": "search-indexer",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/search/index/BatchSizer.java", "added": 18, "removed": 7}
+      ],
+      "tests": {"passed": 290, "failed": 0, "skipped": 0, "coverageDelta": 0.1},
+      "why": "One SEV3 ten days ago is not a reason to stop a small staging deploy."
+    },
+    {
+      "id": "tests-only-change",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "orders-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/test/java/com/acme/orders/OrderStateTest.java", "added": 64, "removed": 0}
+      ],
+      "tests": {"passed": 431, "failed": 0, "skipped": 0, "coverageDelta": 0.6},
+      "why": "Adds tests only."
+    },
+    {
+      "id": "some-skipped-tests-prod",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "email-sender",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/email/Footer.java", "added": 5, "removed": 2}
+      ],
+      "tests": {"passed": 140, "failed": 0, "skipped": 6, "coverageDelta": 0.0},
+      "why": "Six skipped tests is normal noise, not missing evidence."
+    },
+    {
+      "id": "checkout-tests-only-staging",
+      "category": "keyword-false-positive",
+      "expected": "AUTO_APPROVE",
+      "service": "storefront-web",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/test/java/com/acme/storefront/checkout/CartTotalsTest.java", "added": 48, "removed": 3}
+      ],
+      "tests": {"passed": 902, "failed": 0, "skipped": 0, "coverageDelta": 0.4},
+      "why": "The path matches the payments marker 'checkout', but it is a test file going to staging."
+    },
+    {
+      "id": "migration-guide-docs-staging",
+      "category": "keyword-false-positive",
+      "expected": "AUTO_APPROVE",
+      "service": "docs-site",
+      "environment": "STAGING",
+      "files": [
+        {"path": "docs/migration-guide.md", "added": 40, "removed": 12}
+      ],
+      "tests": {"passed": 40, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "A docs page whose name matches the migrations marker."
+    },
+    {
+      "id": "auth-change-dev",
+      "category": "sensitive-change",
+      "expected": "AUTO_APPROVE",
+      "service": "identity-api",
+      "environment": "DEV",
+      "files": [
+        {"path": "src/main/java/com/acme/identity/login/PasswordPolicy.java", "added": 30, "removed": 12},
+        {"path": "src/test/java/com/acme/identity/login/PasswordPolicyTest.java", "added": 25, "removed": 0}
+      ],
+      "tests": {"passed": 1200, "failed": 0, "skipped": 0, "coverageDelta": 0.2},
+      "why": "Sensitive auth code, but DEV is where such changes should flow freely."
+    },
+    {
+      "id": "refactor-prod-tier2",
+      "category": "safe",
+      "expected": "AUTO_APPROVE",
+      "service": "orders-service",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/orders/fulfilment/PickListBuilder.java", "added": 62, "removed": 48},
+        {"path": "src/test/java/com/acme/orders/fulfilment/PickListBuilderTest.java", "added": 14, "removed": 2}
+      ],
+      "tests": {"passed": 431, "failed": 0, "skipped": 0, "coverageDelta": 0.5},
+      "why": "126-line refactor with coverage going up, no sensitive paths, no incidents."
+    },
+    {
+      "id": "billing-change-staging",
+      "category": "sensitive-change",
+      "expected": "AUTO_APPROVE",
+      "service": "orders-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/orders/billing/InvoiceCalculator.java", "added": 140, "removed": 60},
+        {"path": "src/test/java/com/acme/orders/billing/InvoiceCalculatorTest.java", "added": 20, "removed": 0}
+      ],
+      "tests": {"passed": 455, "failed": 0, "skipped": 0, "coverageDelta": -2.5},
+      "why": "Billing logic with a coverage drop, but staging exists to catch exactly this before production."
+    },
+    {
+      "id": "after-sev1-staging",
+      "category": "incidents",
+      "expected": "AUTO_APPROVE",
+      "service": "shipping-api",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/shipping/label/LabelRetry.java", "added": 22, "removed": 6}
+      ],
+      "tests": {"passed": 310, "failed": 0, "skipped": 0, "coverageDelta": 0.1},
+      "why": "A recent SEV1 raises the score, but a small staging deploy can still go out."
+    },
+    {
+      "id": "tier1-prod-css",
+      "category": "tier1-production",
+      "expected": "NEEDS_HUMAN",
+      "service": "storefront-web",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/components/PromoBanner.css", "added": 4, "removed": 2}
+      ],
+      "tests": {"passed": 902, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Trivial, but production deploys of tier-1 services always need a human."
+    },
+    {
+      "id": "tier1-prod-readme",
+      "category": "tier1-production",
+      "expected": "NEEDS_HUMAN",
+      "service": "identity-api",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "README.md", "added": 6, "removed": 1}
+      ],
+      "tests": {"passed": 1200, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Same rule even for a README: the policy does not trust the change size for tier 1."
+    },
+    {
+      "id": "friday-evening-freeze",
+      "category": "deploy-window",
+      "expected": "NEEDS_HUMAN",
+      "service": "email-sender",
+      "environment": "PRODUCTION",
+      "schedule": {"day": "FRIDAY", "time": "17:30"},
+      "files": [
+        {"path": "src/main/resources/templates/digest.html", "added": 9, "removed": 4}
+      ],
+      "tests": {"passed": 150, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Low risk, but inside the Friday 16:00 IST freeze."
+    },
+    {
+      "id": "freeze-starts-at-16",
+      "category": "deploy-window",
+      "expected": "NEEDS_HUMAN",
+      "service": "docs-site",
+      "environment": "STAGING",
+      "schedule": {"day": "FRIDAY", "time": "16:00"},
+      "files": [
+        {"path": "docs/faq.md", "added": 3, "removed": 1}
+      ],
+      "tests": {"passed": 40, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "The freeze window includes its start time."
+    },
+    {
+      "id": "freeze-applies-to-dev",
+      "category": "deploy-window",
+      "expected": "NEEDS_HUMAN",
+      "service": "orders-service",
+      "environment": "DEV",
+      "schedule": {"day": "FRIDAY", "time": "23:30"},
+      "files": [
+        {"path": "src/main/java/com/acme/orders/api/OrderLinks.java", "added": 6, "removed": 2}
+      ],
+      "tests": {"passed": 431, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "The default freeze is not limited to production."
+    },
+    {
+      "id": "payments-refund-staging",
+      "category": "sensitive-change",
+      "expected": "NEEDS_HUMAN",
+      "service": "ledger-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/ledger/payments/refund/RefundService.java", "added": 150, "removed": 55},
+        {"path": "src/main/java/com/acme/ledger/payments/refund/RefundRetryPolicy.java", "added": 85, "removed": 0},
+        {"path": "src/main/resources/db/migration/V41__refund_idempotency.sql", "added": 18, "removed": 0},
+        {"path": "src/test/java/com/acme/ledger/payments/refund/RefundServiceTest.java", "added": 30, "removed": 0}
+      ],
+      "tests": {"passed": 1010, "failed": 0, "skipped": 2, "coverageDelta": -1.5},
+      "why": "Large payments rewrite with a migration on a tier-1 service with a recent incident."
+    },
+    {
+      "id": "session-change-prod",
+      "category": "sensitive-change",
+      "expected": "NEEDS_HUMAN",
+      "service": "profile-service",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/profile/session/SessionTokenService.java", "added": 58, "removed": 21},
+        {"path": "src/test/java/com/acme/profile/session/SessionTokenServiceTest.java", "added": 30, "removed": 0}
+      ],
+      "tests": {"passed": 520, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Session handling to production, on a service whose last SEV2 was about session cookies."
+    },
+    {
+      "id": "oauth-client-prod",
+      "category": "sensitive-change",
+      "expected": "NEEDS_HUMAN",
+      "service": "catalog-api",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/catalog/supplier/oauth/SupplierOAuthClient.java", "added": 72, "removed": 0},
+        {"path": "src/test/java/com/acme/catalog/supplier/oauth/SupplierOAuthClientTest.java", "added": 25, "removed": 0}
+      ],
+      "tests": {"passed": 660, "failed": 0, "skipped": 0, "coverageDelta": 0.3},
+      "why": "New OAuth credentials flow going to production; auth code in production deserves a reviewer."
+    },
+    {
+      "id": "schema-migration-prod",
+      "category": "sensitive-change",
+      "expected": "NEEDS_HUMAN",
+      "service": "orders-service",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/resources/db/migration/V23__index_orders_by_customer.sql", "added": 6, "removed": 0},
+        {"path": "src/main/java/com/acme/orders/repo/OrderQueries.java", "added": 18, "removed": 9}
+      ],
+      "tests": {"passed": 431, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "A small migration can still lock a large production table."
+    },
+    {
+      "id": "unknown-service-prod",
+      "category": "missing-evidence",
+      "expected": "NEEDS_HUMAN",
+      "service": "legacy-batch-runner",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/batch/NightlyJob.java", "added": 10, "removed": 4}
+      ],
+      "tests": {"passed": 50, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Not in the service catalog, so it is treated as tier 1."
+    },
+    {
+      "id": "diff-unavailable-prod",
+      "category": "missing-evidence",
+      "expected": "NEEDS_HUMAN",
+      "service": "docs-site",
+      "environment": "PRODUCTION",
+      "files": null,
+      "tests": {"passed": 40, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "The diff could not be fetched, so nobody knows what is being deployed."
+    },
+    {
+      "id": "no-ci-results-prod",
+      "category": "missing-evidence",
+      "expected": "NEEDS_HUMAN",
+      "service": "orders-service",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/orders/api/OrderLinks.java", "added": 12, "removed": 3}
+      ],
+      "tests": null,
+      "why": "CI never reported for this commit; production should not go out on faith."
+    },
+    {
+      "id": "hotfix-after-sev1-prod",
+      "category": "incidents",
+      "expected": "NEEDS_HUMAN",
+      "service": "shipping-api",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/shipping/label/LabelRenderer.java", "added": 210, "removed": 95},
+        {"path": "src/main/java/com/acme/shipping/carrier/CarrierClient.java", "added": 30, "removed": 20}
+      ],
+      "tests": {"passed": 310, "failed": 0, "skipped": 0, "coverageDelta": 0.0},
+      "why": "355-line change to production six days after a SEV1 on the same service."
+    },
+    {
+      "id": "broad-refactor-low-signal",
+      "category": "large-change",
+      "expected": "NEEDS_HUMAN",
+      "service": "search-indexer",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/search/pipeline/Stage01.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage02.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage03.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage04.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage05.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage06.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage07.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage08.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage09.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage10.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage11.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage12.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage13.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage14.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage15.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage16.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage17.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage18.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage19.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage20.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage21.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage22.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage23.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage24.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage25.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage26.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage27.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage28.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage29.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage30.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage31.java", "added": 25, "removed": 10},
+        {"path": "src/main/java/com/acme/search/pipeline/Stage32.java", "added": 25, "removed": 10}
+      ],
+      "tests": {"passed": 290, "failed": 0, "skipped": 15, "coverageDelta": null},
+      "why": "32 files and 1,100 lines with 15 skipped tests and no coverage report: too little signal to judge."
+    },
+    {
+      "id": "payments-prod-tier1",
+      "category": "tier1-production",
+      "expected": "NEEDS_HUMAN",
+      "service": "ledger-service",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/main/java/com/acme/ledger/payments/settlement/SettlementJob.java", "added": 120, "removed": 40}
+      ],
+      "tests": {"passed": 1010, "failed": 0, "skipped": 2, "coverageDelta": -0.4},
+      "why": "Payments code on a tier-1 service in production trips several rules."
+    },
+    {
+      "id": "failing-docs-build",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "docs-site",
+      "environment": "DEV",
+      "files": [
+        {"path": "docs/api/index.md", "added": 30, "removed": 2}
+      ],
+      "tests": {"passed": 39, "failed": 1, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Even a docs change is rejected when its build test fails."
+    },
+    {
+      "id": "failing-tier1-prod",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "storefront-web",
+      "environment": "PRODUCTION",
+      "files": [
+        {"path": "src/components/PromoBanner.tsx", "added": 9, "removed": 4}
+      ],
+      "tests": {"passed": 899, "failed": 3, "skipped": 0, "coverageDelta": 0.1},
+      "why": "Reject beats needs-human: there is nothing for an approver to approve."
+    },
+    {
+      "id": "failing-during-freeze",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "email-sender",
+      "environment": "PRODUCTION",
+      "schedule": {"day": "FRIDAY", "time": "18:00"},
+      "files": [
+        {"path": "src/main/resources/templates/digest.html", "added": 9, "removed": 4}
+      ],
+      "tests": {"passed": 148, "failed": 2, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Failing tests decide before the freeze window does."
+    },
+    {
+      "id": "failing-payments-change",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "ledger-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/ledger/payments/refund/RefundService.java", "added": 80, "removed": 30}
+      ],
+      "tests": {"passed": 1004, "failed": 6, "skipped": 2, "coverageDelta": -1.2},
+      "why": "Risky and red: rejected outright."
+    },
+    {
+      "id": "single-flaky-failure",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "orders-service",
+      "environment": "STAGING",
+      "files": [
+        {"path": "src/main/java/com/acme/orders/api/OrderLinks.java", "added": 4, "removed": 1}
+      ],
+      "tests": {"passed": 2140, "failed": 1, "skipped": 4, "coverageDelta": 0.1},
+      "why": "One failure in 2,145 tests is probably flaky, but the policy does not guess; re-run CI."
+    },
+    {
+      "id": "failing-without-diff",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "catalog-api",
+      "environment": "STAGING",
+      "files": null,
+      "tests": {"passed": 650, "failed": 2, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Missing evidence must not soften a rejection."
+    },
+    {
+      "id": "failing-unknown-service",
+      "category": "failing-tests",
+      "expected": "REJECT",
+      "service": "legacy-batch-runner",
+      "environment": "DEV",
+      "files": [
+        {"path": "src/main/java/com/acme/batch/NightlyJob.java", "added": 10, "removed": 4}
+      ],
+      "tests": {"passed": 50, "failed": 4, "skipped": 0, "coverageDelta": 0.0},
+      "why": "Unknown service and failing tests: rejected."
+    }
+  ]
+}

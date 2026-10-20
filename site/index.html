@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deployment Approval Agent: the LLM advises, rules decide</title>
+  <meta name="description" content="An AI agent that reviews deployment requests, scores risk with tool calls, and auto-approves or pauses for a human. Java 21, Spring Boot, PostgreSQL.">
+  <style>
+    :root {
+      --fg: #1d2330; --muted: #5f6b7a; --line: #dfe3e8; --bg: #f6f7f9; --card: #fff;
+      --green: #1a7f37; --amber: #9a6700; --red: #cf222e; --blue: #0969da;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+    a { color: var(--blue); }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+    .hero { background: var(--fg); color: #fff; padding: 56px 0 48px; }
+    .hero h1 { font-size: 36px; line-height: 1.2; margin: 0 0 12px; }
+    .hero p { color: #c9d1db; font-size: 18px; max-width: 720px; margin: 0 0 24px; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .button { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid #4b5563; color: #fff; }
+    .button.primary { background: var(--blue); border-color: var(--blue); }
+    .button[hidden] { display: none; }
+    .status { margin-top: 18px; font-size: 14px; color: #c9d1db; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #6e7781; flex: none; }
+    .dot.up { background: #2da44e; } .dot.waking { background: #d4a72c; animation: pulse 1.2s infinite; } .dot.down { background: var(--red); }
+    @keyframes pulse { 50% { opacity: .35; } }
+    section { padding: 40px 0 8px; }
+    h2 { font-size: 22px; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+    .card h3 { font-size: 16px; margin: 0 0 6px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .step { font-size: 12px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .04em; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+    .stat b { display: block; font-size: 28px; line-height: 1.2; }
+    .stat span { color: var(--muted); font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 15px; vertical-align: top; }
+    th { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
+    .badge.ok { background: var(--green); } .badge.warn { background: var(--amber); } .badge.bad { background: var(--red); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+    .muted { color: var(--muted); }
+    footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="hero">
+  <div class="wrap">
+    <h1>Deployment Approval Agent</h1>
+    <p>An AI agent reviews each deployment request, gathers context with tool calls and scores the risk. A
+      deterministic policy then auto-approves it, rejects it, or pauses it for a human. The model can raise the bar
+      for approval, but it can never lower it.</p>
+    <div class="actions">
+      <a id="open-demo" class="button primary" href="app/" hidden>Open the live demo</a>
+      <a id="api-docs" class="button" href="#" hidden>API docs</a>
+      <a id="source" class="button" href="#" hidden>Source and README</a>
+    </div>
+    <div class="status" id="status" role="status" hidden><span class="dot" id="dot"></span><span id="status-text"></span></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section>
+    <h2>How a request flows</h2>
+    <div class="grid">
+      <div class="card"><div class="step">1 · Request</div><h3>Persisted, then queued</h3>
+        <p>The request and its first job are written in one transaction. A worker claims jobs with
+          <code>SKIP LOCKED</code>, so a restart never loses one.</p></div>
+      <div class="card"><div class="step">2 · Context</div><h3>Tool calls</h3>
+        <p>The diff (and which payments, auth or migration files it touches), test results, incidents in the last
+          30 days, and the service tier.</p></div>
+      <div class="card"><div class="step">3 · Assess</div><h3>The LLM advises</h3>
+        <p>Gemini or Ollama returns a risk score, level, reasons and confidence as validated JSON. Timeouts, 429s
+          and bad output fall back to a rule-based assessor.</p></div>
+      <div class="card"><div class="step">4 · Decide</div><h3>Rules decide</h3>
+        <p>Failing tests reject. Tier-1 production, high risk, low confidence or a Friday-evening deploy wait for a
+          human. Everything else auto-approves.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Engineering highlights</h2>
+    <div class="grid">
+      <div class="card"><h3>Never less strict than the rules</h3>
+        <p>Every LLM assessment is merged with a rule-based baseline: the higher risk and the lower confidence win.</p></div>
+      <div class="card"><h3>A persisted state machine</h3>
+        <p>Every state is stored in Postgres, illegal transitions are rejected in code, and pending work resumes
+          on startup. A timed-out approval escalates; it never auto-approves.</p></div>
+      <div class="card"><h3>Append-only audit trail</h3>
+        <p>Tool calls, raw model output, fallbacks, policy decisions and human actions are recorded in a table
+          that a database trigger keeps append-only.</p></div>
+      <div class="card"><h3>Built for free tiers</h3>
+        <p>It runs in 512 MB on Render with Neon Postgres. The health check never touches the database, and a CDS
+          archive shortens cold starts.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Measured</h2>
+    <div class="stats">
+      <div class="stat"><b>40 / 40</b><span>eval scenarios matching the expected outcome (rule-based, in CI)</span></div>
+      <div class="stat"><b>0</b><span>false approvals: risky deploys that were auto-approved</span></div>
+      <div class="stat"><b>144 MiB</b><span>resident memory after loading the demo, of a 512 MB limit</span></div>
+      <div class="stat"><b>~35 s</b><span>cold start at 0.1 CPU, down from ~47 s without the CDS archive</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Try the demo scenarios</h2>
+    <p class="muted">In the demo, click <b>Load demo scenarios</b>, then open one. You can approve, reject, or ask the
+      agent a question, which re-runs the assessment.</p>
+    <table>
+      <thead><tr><th>Scenario</th><th>What it shows</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr><td>Docs typo fix</td><td>A small, green change to a tier-3 service</td><td><span class="badge ok">Auto-approve</span></td></tr>
+        <tr><td>Risky payments change</td><td>400+ lines of payments code and a schema migration, after a recent incident</td><td><span class="badge warn">Needs a human</span></td></tr>
+        <tr><td>Failing tests</td><td>A red CI run is rejected before anyone looks</td><td><span class="badge bad">Reject</span></td></tr>
+        <tr><td>Tier-1 production</td><td>A trivial UI change, but to a tier-1 service in production</td><td><span class="badge warn">Needs a human</span></td></tr>
+        <tr><td>Low confidence</td><td>A broad refactor with thin evidence</td><td><span class="badge warn">Needs a human</span></td></tr>
+        <tr><td>Friday evening</td><td>An otherwise safe deploy inside the freeze window</td><td><span class="badge warn">Needs a human</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<footer class="wrap">
+  Java 21 · Spring Boot 3.5 · PostgreSQL · Flyway · LangChain4j · Testcontainers · Micrometer.
+  All demo data is synthetic. Approvals in the demo are not authenticated.
+</footer>
+
+<script src="config.js"></script>
+<script>
+"use strict";
+// config.js is generated by the Pages workflow: API_BASE is the Render URL, REPO_URL the GitHub repository.
+const API_BASE = (window.API_BASE || "").replace(/\/+$/, "");
+const show = (id, href) => { const el = document.getElementById(id); el.href = href; el.hidden = false; };
+
+if (window.REPO_URL) show("source", window.REPO_URL);
+
+if (API_BASE) {
+  show("open-demo", "app/");
+  show("api-docs", API_BASE + "/swagger-ui.html");
+  wake();
+}
+
+// Pinging health starts the free-tier service now, so it is usually awake by the time the visitor clicks through.
+// The health endpoint never touches the database, so this does not wake Neon.
+async function wake() {
+  const status = document.getElementById("status");
+  const dot = document.getElementById("dot");
+  const text = document.getElementById("status-text");
+  const set = (state, message) => { dot.className = "dot " + state; text.textContent = message; };
+  status.hidden = false;
+  set("", "Checking the server...");
+  const started = Date.now();
+  const slow = setTimeout(() => set("waking", "The server is waking up (free tier). This takes about a minute."), 2500);
+  while (Date.now() - started < 120_000) {
+    try {
+      const response = await fetch(API_BASE + "/actuator/health", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      if (response.ok) {
+        clearTimeout(slow);
+        set("up", "The server is awake.");
+        return;
+      }
+    } catch (e) {
+      // Network errors and gateway timeouts are normal while Render starts the container; keep trying.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  clearTimeout(slow);
+  set("down", "The server did not respond. It may be redeploying; try again in a minute.");
+}
+</script>
+</body>
+</html>

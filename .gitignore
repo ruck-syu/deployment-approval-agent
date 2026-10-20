@@ -1,0 +1,9 @@
+target/
+.env
+.gstack/
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

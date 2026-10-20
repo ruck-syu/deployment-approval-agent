@@ -1,0 +1,87 @@
+# Local development.
+#   docker compose up --build                            Postgres + app on http://localhost:8080
+#   docker compose --profile ollama up --build           ... plus a local Ollama (set RISK_ASSESSOR=ollama in .env)
+#   docker compose --profile observability up --build    ... plus Prometheus (:9090) and Grafana (:3000)
+# Settings come from .env (copy .env.example); the database settings below always point at the compose Postgres.
+name: deployagent
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: deployagent
+      POSTGRES_USER: deployagent
+      POSTGRES_PASSWORD: deployagent
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deployagent -d deployagent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/deployagent
+      DATABASE_USERNAME: deployagent
+      DATABASE_PASSWORD: deployagent
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The same memory limit as Render's free tier, so a footprint regression shows up locally.
+    # Add `cpus: 0.1` to feel the free-tier cold start too.
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    # Pull the model once: docker compose exec ollama ollama pull llama3.1
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.7.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.2.0
+    ports:
+      - "3000:3000"
+    environment:
+      # Local only: open the dashboard without logging in.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
+  ollama:

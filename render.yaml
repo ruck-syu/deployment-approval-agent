@@ -1,0 +1,42 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repository.
+# Values marked `sync: false` are prompted for when the Blueprint is created and never stored in the repo.
+services:
+  - type: web
+    name: deployment-approval-agent
+    runtime: docker
+    plan: free
+    # Pick the region closest to your Neon project; every request makes several database round trips.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    # Never touches the database, so an uptime pinger on it does not keep Neon awake.
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      # Neon, as a JDBC URL with sslmode=require (see the README).
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: RISK_ASSESSOR
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      # Keeps a public demo inside the Gemini free tier; beyond it assessments use the rule-based assessor.
+      - key: LLM_DAILY_CALL_CAP
+        value: "200"
+      - key: DEMO_MODE
+        value: "true"
+      # e.g. https://you.github.io, if the static UI is also hosted on GitHub Pages. Leave empty otherwise.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      # Real getDiff for allowlisted repositories (see the README). Off by default.
+      - key: GITHUB_DIFF_ENABLED
+        value: "false"
+      - key: GITHUB_REPOSITORIES
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

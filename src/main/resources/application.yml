@@ -1,0 +1,123 @@
+# All settings can be overridden with environment variables; see .env.example.
+spring:
+  application:
+    name: deployment-approval-agent
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/deployagent}
+    username: ${DATABASE_USERNAME:deployagent}
+    password: ${DATABASE_PASSWORD:deployagent}
+    hikari:
+      # Small pool: Neon free tier and a 512 MB box. minimum-idle 0 lets the serverless DB suspend when idle.
+      maximum-pool-size: ${DB_POOL_SIZE:4}
+      minimum-idle: 0
+      idle-timeout: 60000
+      max-lifetime: 300000
+      # Milliseconds. Neon can take a few seconds to resume from suspend.
+      connection-timeout: 20000
+  flyway:
+    enabled: true
+  threads:
+    virtual:
+      enabled: true
+  jmx:
+    enabled: false
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${PORT:8080}
+  # Trust X-Forwarded-For only from internal proxy ranges (Render's load balancer), so clients can't spoof their IP.
+  forward-headers-strategy: native
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  tomcat:
+    threads:
+      max: 20
+    max-swallow-size: 64KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+  health:
+    # /actuator/health is hit by an uptime pinger and must not wake the database.
+    db:
+      enabled: false
+    diskspace:
+      enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  pattern:
+    level: "%5p [trace=%X{traceId:-} job=%X{jobId:-}]"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  demo:
+    enabled: ${DEMO_MODE:true}
+  api:
+    max-body-size: ${MAX_REQUEST_BODY:16KB}
+    # Comma-separated, e.g. https://you.github.io. Empty: only the UI served by this app can call the API.
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    rate-limit:
+      # Per client IP, for write requests only.
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      capacity: ${RATE_LIMIT_BURST:10}
+      refill-per-minute: ${RATE_LIMIT_PER_MINUTE:10}
+  jobs:
+    worker-enabled: true
+    max-idle: ${JOB_MAX_IDLE:10m}
+  approval:
+    timeout: ${APPROVAL_TIMEOUT:4h}
+    # Used instead of the timeout above when DEMO_MODE=true.
+    demo-timeout: ${DEMO_APPROVAL_TIMEOUT:3m}
+    # Escalation chain, primary approver first.
+    approvers: ${APPROVERS:release-manager,eng-lead-on-call}
+    # Each question re-runs the assessment, so a deployment may only have this many.
+    max-questions: ${APPROVAL_MAX_QUESTIONS:5}
+  policy:
+    risk-threshold: ${POLICY_RISK_THRESHOLD:0.5}
+    confidence-threshold: ${POLICY_CONFIDENCE_THRESHOLD:0.6}
+    timezone: ${POLICY_TIMEZONE:Asia/Kolkata}
+    disabled-rules: ${POLICY_DISABLED_RULES:}
+    # Freeze windows default to Friday 16:00-24:00 in the zone above; override as a list, e.g.
+    # freeze-windows: [{day: FRIDAY, start: "16:00"}, {day: SATURDAY, start: "00:00"}]
+  context:
+    github:
+      # Real getDiff for owner/repo#PR and owner/repo@ref refs to the repositories listed below; everything else,
+      # and the other three context tools, stay on the mock data.
+      enabled: ${GITHUB_DIFF_ENABLED:false}
+      token: ${GITHUB_TOKEN:}
+      api-url: ${GITHUB_API_URL:https://api.github.com}
+      repositories: ${GITHUB_REPOSITORIES:}
+      timeout: ${GITHUB_TIMEOUT:10s}
+  assessor:
+    # rule-based | gemini | ollama. An LLM provider falls back to rule-based when it is not configured, times out,
+    # is rate limited, returns invalid output twice, or the daily call cap is used up.
+    provider: ${RISK_ASSESSOR:rule-based}
+    prompt-version: ${PROMPT_VERSION:risk-assessment-v1}
+    timeout: ${LLM_TIMEOUT:45s}
+    daily-llm-call-cap: ${LLM_DAILY_CALL_CAP:200}
+    max-tool-rounds: 6
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      model: ${OLLAMA_MODEL:llama3.1}
