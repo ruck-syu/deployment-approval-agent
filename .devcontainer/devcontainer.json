@@ -1,0 +1,20 @@
+{
+  // GitHub Codespaces / Dev Containers: Java 21 + Docker. On start it runs `docker compose up -d`, which pulls the
+  // published app image and Postgres, seeds the demo scenarios and opens the UI on port 8080.
+  "name": "Deployment Approval Agent",
+  "image": "mcr.microsoft.com/devcontainers/java:1-21-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "postStartCommand": "docker compose up -d",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Deployment Approval Agent", "onAutoForward": "openPreview" },
+    "5432": { "label": "Postgres", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["vscjava.vscode-java-pack"] }
+  }
+}

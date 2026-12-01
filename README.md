@@ -9,14 +9,29 @@ human action is written to an append-only audit log. Built with Java 21, Spring 
 LangChain4j (Gemini or Ollama) and Testcontainers. The whole thing runs at zero cost on Render, Neon and the
 Gemini free tier.
 
-> **Demo GIF coming soon.**
-<!-- TODO: record docs/demo.gif (load demo scenarios -> open the risky payments change -> ask a question ->
-     approve) and replace the line above with: ![Demo](docs/demo.gif) -->
+[![CI](https://github.com/ruck-syu/deployment-approval-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ruck-syu/deployment-approval-agent/actions/workflows/ci.yml)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Open%20in-Codespaces-24292f?logo=github)](https://codespaces.new/ruck-syu/deployment-approval-agent?quickstart=1)
 
+![Demo: a risky payments deploy is paused, the approver asks the agent a question, then approves](docs/demo.gif)
 
+## Try it
 
-**Live demo:** `https://<your-service>.onrender.com` (free tier: the first request after it has been idle takes
-about a minute while the server wakes up). **API docs:** `/swagger-ui.html`.
+The demo needs no API key. Without one, the rule-based assessor makes the assessments. On first start, six demo
+scenarios are loaded, so there is something to click right away.
+
+| | How | Needs |
+|---|---|---|
+| **In your browser** | [Open in Codespaces](https://codespaces.new/ruck-syu/deployment-approval-agent?quickstart=1). The app starts by itself and opens on port 8080 (about 2 minutes). | A GitHub account |
+| **On your machine** | `git clone https://github.com/ruck-syu/deployment-approval-agent && cd deployment-approval-agent && docker compose up`, then open http://localhost:8080 | Docker |
+| **Your own hosted copy** | [Deploy to Render](#deploy-free-tier) with Neon Postgres and a Gemini key, all on free tiers | Render, Neon and Google accounts |
+
+Then:
+1. Open **payments-api**. It's paused because it touches payments code and a migration on a tier-1 service.
+2. Type a question under *Waiting for a human decision* and click **Ask the agent a question**. The agent
+   re-assesses and answers, and the `human-already-involved` rule keeps it with a human.
+3. Click **Approve**, and follow the audit trail through to the (simulated) deploy.
+
+Set `RISK_ASSESSOR=gemini` and `GEMINI_API_KEY` in `.env` to have Gemini do the assessments and answer the questions.
 
 ## Where to look
 
@@ -34,7 +49,7 @@ about a minute while the server wakes up). **API docs:** `/swagger-ui.html`.
 | Real `getDiff` from the GitHub REST API (allowlisted repos, pagination, size limits) | [`GitHubDiffTool`](src/main/java/com/deployagent/context/github/GitHubDiffTool.java) |
 | Eval suite | [`evals/scenarios.json`](evals/scenarios.json), [`DeploymentEvalIT`](src/test/java/com/deployagent/eval/DeploymentEvalIT.java), [`evals/results.md`](evals/results.md) |
 
-There are 350 tests: unit tests for every policy rule and combination, every state transition and the parser, plus
+There are 354 tests: unit tests for every policy rule and combination, every state transition and the parser, plus
 Testcontainers integration tests against a real Postgres. They cover the workflow, the job queue, restart
 recovery, approval escalation, the fallback paths, rate limiting, and a health endpoint proven not to touch the
 database.
@@ -271,13 +286,14 @@ provisioned dashboard ([`observability/`](observability/)).
 
 ## Run locally
 
-You need Java 21 and Docker.
+Running the demo needs only Docker. Building from source needs Java 21 too.
 
 ```bash
 cp .env.example .env              # optional: every value has a local default
 
-# Everything in Docker: Postgres + app on http://localhost:8080
-docker compose up --build
+# Everything in Docker: Postgres + the published app image on http://localhost:8080
+docker compose up
+docker compose up --build         # ...or build the app image from this checkout
 
 # Or Postgres in Docker and the app from source
 docker compose up -d postgres
@@ -289,7 +305,13 @@ set -a; source .env; set +a
 ./mvnw -Peval test
 ```
 
-Open http://localhost:8080 and click **Load demo scenarios**. That loads six scenarios:
+`docker compose up` pulls `ghcr.io/ruck-syu/deployment-approval-agent:latest`, which
+[`.github/workflows/docker.yml`](.github/workflows/docker.yml) publishes for amd64 and arm64 on every push to
+`main`. Run `docker compose pull` to update it. The [dev container](.devcontainer/devcontainer.json) behind the
+Codespaces button runs the same compose file.
+
+Open http://localhost:8080. On first start against an empty database (`DEMO_AUTO_SEED=true`, the compose and
+Render default), the app loads six scenarios. **Load demo scenarios** adds another set at any time:
 - a docs typo fix: auto-approved and deployed
 - a risky payments change
 - a red CI run: auto-rejected
