@@ -14,7 +14,7 @@ class DemoControllerTest {
     @Test
     void seedingIsUnavailableOutsideDemoMode() {
         DemoSeeder seeder = mock(DemoSeeder.class);
-        DemoController controller = new DemoController(seeder, new DemoProperties(false));
+        DemoController controller = new DemoController(seeder, new DemoProperties(false, false));
 
         assertThatThrownBy(controller::seed)
                 .isInstanceOfSatisfying(ResponseStatusException.class,

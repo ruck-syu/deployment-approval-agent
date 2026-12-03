@@ -1,5 +1,6 @@
 # Local development.
-#   docker compose up --build                            Postgres + app on http://localhost:8080
+#   docker compose up                                    Postgres + the published app image on http://localhost:8080
+#   docker compose up --build                            ... building the app from this checkout instead
 #   docker compose --profile ollama up --build           ... plus a local Ollama (set RISK_ASSESSOR=ollama in .env)
 #   docker compose --profile observability up --build    ... plus Prometheus (:9090) and Grafana (:3000)
 # Settings come from .env (copy .env.example); the database settings below always point at the compose Postgres.
@@ -23,6 +24,8 @@ services:
       retries: 10
 
   app:
+    # Pulled from GHCR when not present locally (published by .github/workflows/docker.yml); `--build` builds it.
+    image: ghcr.io/ruck-syu/deployment-approval-agent:latest
     build: .
     env_file:
       - path: .env
@@ -32,6 +35,8 @@ services:
       DATABASE_USERNAME: deployagent
       DATABASE_PASSWORD: deployagent
       OLLAMA_BASE_URL: http://ollama:11434
+      # First start against an empty database loads the six demo scenarios, so the UI isn't empty.
+      DEMO_AUTO_SEED: ${DEMO_AUTO_SEED:-true}
     ports:
       - "8080:8080"
     depends_on:

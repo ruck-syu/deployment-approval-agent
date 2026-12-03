@@ -71,6 +71,8 @@ springdoc:
 app:
   demo:
     enabled: ${DEMO_MODE:true}
+    # Seed the demo scenarios on startup when the database has no deployments yet, so a first visit isn't empty.
+    auto-seed: ${DEMO_AUTO_SEED:false}
   api:
     max-body-size: ${MAX_REQUEST_BODY:16KB}
     # Comma-separated, e.g. https://you.github.io. Empty: only the UI served by this app can call the API.

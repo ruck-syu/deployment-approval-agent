@@ -30,6 +30,9 @@ services:
         value: "200"
       - key: DEMO_MODE
         value: "true"
+      # Seeds the demo scenarios on the first start against an empty database.
+      - key: DEMO_AUTO_SEED
+        value: "true"
       # e.g. https://you.github.io, if the static UI is also hosted on GitHub Pages. Leave empty otherwise.
       - key: CORS_ALLOWED_ORIGINS
         sync: false

@@ -65,6 +65,10 @@ public class DeploymentRepository {
                 .list();
     }
 
+    public boolean isEmpty() {
+        return !jdbc.sql("SELECT EXISTS (SELECT 1 FROM deployment_request)").query(Boolean.class).single();
+    }
+
     public List<DeploymentRequest> findByStatusIn(Collection<DeploymentStatus> statuses) {
         return jdbc.sql("SELECT * FROM deployment_request WHERE status IN (:statuses) ORDER BY created_at")
                 .param("statuses", statuses.stream().map(Enum::name).toList())
